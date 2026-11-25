@@ -1,0 +1,19 @@
+{
+  "proxy_checks": {
+    "vader_vs_transformer_agreement": 0.5613,
+    "vader_vs_transformer_n": 3000,
+    "review_polarity_vs_stars_agreement": 0.8307,
+    "review_polarity_vs_stars_n": 16475,
+    "label_distribution": {
+      "positive": 30128,
+      "neutral": 26803,
+      "negative": 12856,
+      "uncertain": 190
+    },
+    "label_source": {
+      "vader": 66977,
+      "transformer": 3000
+    }
+  },
+  "gold": null
+}

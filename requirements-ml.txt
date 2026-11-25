@@ -1,0 +1,18 @@
+# Phases 3-5 (topic modelling, aspect extraction, sentiment models, dashboard).
+# Install AFTER requirements.txt:
+#   pip install -r requirements.txt -r requirements-ml.txt
+# On Windows the PyPI build of torch is CPU-only, which is what the laptop pipeline uses.
+# Every step degrades gracefully if a package is missing (logged), except the dashboard.
+# Minimum versions only; freeze the real environment with `pip freeze` once it works.
+torch>=2.5
+transformers>=4.44
+sentencepiece>=0.2          # tokenizer of the DeBERTa-v3 ABSA model
+protobuf>=4.25
+sentence-transformers>=3.0
+bertopic>=0.16
+umap-learn>=0.5.6
+hdbscan>=0.8.40             # optional: falls back to scikit-learn's HDBSCAN
+scipy>=1.11
+vaderSentiment>=3.3.2
+plotly>=5.18
+streamlit>=1.37

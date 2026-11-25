@@ -1,0 +1,20 @@
+# Phase 2 (data acquisition, cleaning, EDA, sampling): runs on a normal laptop CPU.
+# Version numbers are minimum versions, not tested pins. After installing, run
+#   pip freeze > requirements.lock.txt
+# and commit that file: it is the exact environment behind your reported results.
+# Recommended Python: 3.10 - 3.12 (the Phase 3 libraries publish wheels for these first).
+pandas>=2.0
+numpy>=1.24
+pyarrow>=14.0
+requests>=2.31
+matplotlib>=3.7
+seaborn>=0.12
+scikit-learn>=1.3
+tabulate>=0.9
+# Optional but recommended: each has a logged fallback if missing
+nltk>=3.8
+spacy>=3.7
+langdetect>=1.0.9
+wordcloud>=1.9
+# Testing
+pytest>=7.4

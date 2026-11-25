@@ -1,0 +1,15 @@
+aspect_category,negative,neutral,positive,uncertain
+battery,1289,2292,1064,11
+build_quality,896,1784,1922,10
+camera,89,180,168,1
+comfort_fit,1212,2365,3638,18
+compatibility,185,572,336,4
+connectivity,1728,4459,2535,27
+customer_support,944,1950,1599,17
+display,408,972,1165,7
+durability,1133,469,310,2
+performance,835,1842,1970,8
+price_value,1245,2915,5634,46
+shipping_packaging,182,671,507,2
+sound,1457,2556,5364,18
+usability,1253,3776,3916,19

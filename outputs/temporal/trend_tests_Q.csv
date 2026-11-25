@@ -1,0 +1,15 @@
+aspect_category,n_buckets,kendall_tau,p_value,direction,first_period,last_period
+battery,28,-0.032,0.8296,no significant trend,2014Q4,2021Q3
+build_quality,35,0.281,0.0177,improving,2008Q2,2021Q4
+camera,3,,,too few reliable periods,,
+comfort_fit,38,-0.098,0.3857,no significant trend,2012Q3,2022Q1
+compatibility,14,0.165,0.4506,no significant trend,2015Q3,2020Q1
+connectivity,35,-0.167,0.1597,no significant trend,2013Q3,2022Q1
+customer_support,27,0.054,0.7101,no significant trend,2015Q1,2021Q4
+display,19,0.673,0.0,improving,2015Q4,2021Q3
+durability,21,-0.057,0.7429,no significant trend,2014Q4,2020Q4
+performance,29,0.222,0.0952,no significant trend,2014Q4,2021Q4
+price_value,40,-0.105,0.3394,no significant trend,2008Q3,2022Q4
+shipping_packaging,20,0.011,0.9745,no significant trend,2015Q3,2020Q3
+sound,43,-0.126,0.2328,no significant trend,2012Q3,2023Q1
+usability,30,0.103,0.4358,no significant trend,2014Q3,2022Q1

@@ -1,0 +1,14 @@
+{
+  "n_sentences": 30000,
+  "seed": 42,
+  "lda": {
+    "n_topics": 15,
+    "mean_npmi": -0.0173,
+    "topic_diversity": 0.912
+  },
+  "bertopic": {
+    "n_topics": 47,
+    "mean_npmi": 0.0265,
+    "topic_diversity": 0.7136
+  }
+}

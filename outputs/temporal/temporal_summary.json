@@ -1,0 +1,7 @@
+{
+  "freq": "Q",
+  "min_bucket_mentions": 30,
+  "n_buckets": 689,
+  "n_reliable": 382,
+  "figure": "outputs/figures/temporal/aspect_trends.png"
+}

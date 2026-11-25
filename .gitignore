@@ -1,0 +1,36 @@
+# Large or regenerable data
+data/raw/*
+!data/raw/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
+models/*
+!models/.gitkeep
+outputs/logs/
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# Keep annotation files out of public repos until you decide to publish them
+data/annotated/*.csv
+data/annotated/*.txt
+!data/annotated/.gitkeep
+
+# Colab upload bundles (regenerate with the command in the README)
+*.zip
+
+# Editors, OS, local secrets
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+.env
+.streamlit/secrets.toml
+~$*
+
+# Personal notes and presentation drafts (kept local)
+notes_presentations/
