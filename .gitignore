@@ -31,6 +31,3 @@ Thumbs.db
 .env
 .streamlit/secrets.toml
 ~$*
-
-# Personal notes and presentation drafts (kept local)
-

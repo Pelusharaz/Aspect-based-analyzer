@@ -78,3 +78,10 @@ mid-annotation. If you must, re-check all earlier items.
   the human annotator, and the use must be stated in the methodology. LLM-versus-human
   agreement can be reported as an extra, but it is never a substitute for the human agreement
   above.
+
+## LLM draft
+
+`data/annotated/annotations_llm_draft.csv` holds labels for all 400 reviews drafted by an LLM
+(every row has `llm_draft` in `notes`). It is a starting point for the primary annotator, not
+gold. Read the review first, then correct the rows, and save the confirmed ones as
+`annotations.csv`. The second annotator must not see it.

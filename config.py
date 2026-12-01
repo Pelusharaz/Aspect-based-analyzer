@@ -102,6 +102,8 @@ EXCLUDED_IDS_FILE = ANNOTATED_DIR / "annotated_review_ids.txt"
 # annotations_TEMPLATE.csv) and the second annotator's file for the overlap.
 ANNOTATIONS_FILE = ANNOTATED_DIR / "annotations.csv"
 ANNOTATIONS_SECOND_FILE = ANNOTATED_DIR / "annotations_second_annotator.csv"
+# LLM-drafted labels: a starting point for the human annotator, never gold.
+ANNOTATIONS_LLM_FILE = ANNOTATED_DIR / "annotations_llm_draft.csv"
 
 # --------------------------------------------------------------------------
 # Phases 3-5: models and outputs

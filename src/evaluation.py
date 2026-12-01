@@ -1,6 +1,6 @@
 """Phase 4: evaluation.
 
-Two kinds of evaluation, kept strictly apart in the outputs:
+Three kinds of evaluation, kept strictly apart in the outputs:
 
 1. **Gold evaluation** (the only numbers that may be reported as model
    quality) against your manual annotations in ``config.ANNOTATIONS_FILE``
@@ -18,7 +18,12 @@ Two kinds of evaluation, kept strictly apart in the outputs:
    * inter-annotator agreement: Cohen's kappa on the overlap items if
      ``config.ANNOTATIONS_SECOND_FILE`` exists.
 
-2. **Proxy checks** (sanity checks, NOT accuracy): agreement between VADER
+2. **Silver evaluation** against ``config.ANNOTATIONS_LLM_FILE``, labels
+   drafted by an LLM. This measures agreement with another model, NOT
+   accuracy. It never writes the uncertainty threshold and is stored under
+   ``metrics["silver"]``, never under ``metrics["gold"]``.
+
+3. **Proxy checks** (sanity checks, NOT accuracy): agreement between VADER
    and the transformer, and agreement of review-level predicted sentiment
    with the star rating (1-2 negative, 4-5 positive). Star ratings are not
    aspect labels, so these numbers only show whether the pipeline behaves
@@ -114,6 +119,10 @@ def cohen_kappa(first: pd.DataFrame, second: pd.DataFrame) -> dict:
     reviews = sorted(set(first["review_id"]) & set(second["review_id"]))
     if not reviews:
         return {"n_reviews": 0}
+    # NONE marks a review without aspects; it is not a category. Counting it would score
+    # two NONE rows as polarity agreement.
+    first = first[~first["aspect_category"].str.lower().isin(["none", ""])]
+    second = second[~second["aspect_category"].str.lower().isin(["none", ""])]
     cats = sorted(set(first["aspect_category"]) | set(second["aspect_category"]))
     a_sets = first.groupby("review_id")["aspect_category"].apply(set)
     b_sets = second.groupby("review_id")["aspect_category"].apply(set)
@@ -166,13 +175,24 @@ def load_gold(path) -> pd.DataFrame | None:
 def evaluate(pred: pd.DataFrame) -> dict:
     metrics: dict = {"proxy_checks": proxy_checks(pred)}
     gold = load_gold(config.ANNOTATIONS_FILE)
-    if gold is None:
-        metrics["gold"] = None
-        return metrics
+    silver = load_gold(config.ANNOTATIONS_LLM_FILE)
+    second = load_gold(config.ANNOTATIONS_SECOND_FILE)
+    metrics["gold"] = None if gold is None else score_against(gold, pred, second, save_threshold=True)
+    metrics["silver"] = None if silver is None else score_against(silver, pred, second, save_threshold=False)
+    return metrics
+
+
+def score_against(gold: pd.DataFrame, pred: pd.DataFrame, second: pd.DataFrame | None,
+                  save_threshold: bool) -> dict:
+    """All metrics of *pred* against one label set (gold or silver)."""
+    metrics: dict = {}
     pool = pd.read_csv(config.ANNOTATION_POOL_FILE, encoding="utf-8-sig")[["review_id", "split"]]
     gold = gold.merge(pool, on="review_id", how="left")
-    metrics["gold"] = {"n_reviews": int(gold["review_id"].nunique()), "n_rows": int(len(gold))}
-    metrics["gold"]["aspect_detection"] = aspect_detection_scores(gold, pred)
+    metrics.update(n_reviews=int(gold["review_id"].nunique()), n_rows=int(len(gold)))
+    metrics["aspect_detection"] = aspect_detection_scores(gold, pred)
+    if "match" in pred:
+        lexicon = pred[pred["match"] == "lexicon"]
+        metrics["aspect_detection_lexicon_only"] = aspect_detection_scores(gold, lexicon)["micro"]
 
     # one prediction per (review, aspect): the most confident / most frequent label
     pr = pred.sort_values("tf_conf", ascending=False).drop_duplicates(["review_id", "aspect_category"])
@@ -183,8 +203,9 @@ def evaluate(pred: pd.DataFrame) -> dict:
     dev = pairs[(pairs["split"] == "dev") & pairs["tf_label"].notna()]
     if len(dev) >= 10:
         tuned = tune_threshold(dev["tf_conf"].to_numpy(), dev["polarity"].to_numpy(), dev["tf_label"].to_numpy())
-        config.THRESHOLD_FILE.write_text(str(tuned["threshold"]))
-        metrics["gold"]["threshold_tuning_dev"] = tuned
+        if save_threshold:
+            config.THRESHOLD_FILE.write_text(str(tuned["threshold"]))
+        metrics["threshold_tuning_dev"] = tuned
     for split in ("dev", "test"):
         part = pairs[pairs["split"] == split]
         res = {"vader": sentiment_scores(part["polarity"], part["vader_label"])}
@@ -193,12 +214,33 @@ def evaluate(pred: pd.DataFrame) -> dict:
         confident = part[part["label"] != "uncertain"]
         res["final_confident_only"] = sentiment_scores(confident["polarity"], confident["label"])
         res["final_coverage"] = round(len(confident) / len(part), 4) if len(part) else None
-        metrics["gold"][split] = res
+        metrics[split] = res
 
-    second = load_gold(config.ANNOTATIONS_SECOND_FILE)
     if second is not None:
-        metrics["gold"]["agreement"] = cohen_kappa(gold, second)
+        metrics["agreement"] = cohen_kappa(gold, second)
     return metrics
+
+
+def _score_lines(g: dict, agreement_title: str) -> list[str]:
+    ad = g["aspect_detection"]["micro"]
+    lines = [f"Labelled reviews: {g['n_reviews']} ({g['n_rows']} rows).", "",
+             f"- Aspect detection, hybrid (micro): P {ad['precision']}, R {ad['recall']}, F1 {ad['f1']}."]
+    if lex := g.get("aspect_detection_lexicon_only"):
+        lines.append(f"- Aspect detection, lexicon only (micro): P {lex['precision']}, R {lex['recall']}, "
+                     f"F1 {lex['f1']}.")
+    if "threshold_tuning_dev" in g:
+        lines.append(f"- Best uncertainty threshold on DEV: {g['threshold_tuning_dev']}")
+    if "agreement" in g:
+        lines.append(f"- {agreement_title}: {g['agreement']}")
+    lines.append("")
+    for split in ("dev", "test"):
+        lines += [f"### {split.upper()}", ""]
+        for model, res in g[split].items():
+            if isinstance(res, dict) and res.get("n"):
+                lines.append(f"- {model}: n={res['n']}, accuracy {res['accuracy']}, "
+                             f"macro F1 {res['macro_f1']}, weighted F1 {res['weighted_f1']}")
+        lines.append("")
+    return lines
 
 
 def write_report(m: dict, path) -> None:
@@ -211,23 +253,13 @@ def write_report(m: dict, path) -> None:
                   "then re-run `python -m src.evaluation` and `python -m src.sentiment_classifier`.",
                   "", "No accuracy figure may be reported until then.", ""]
     else:
-        g = m["gold"]
-        ad = g["aspect_detection"]["micro"]
-        lines += ["## Gold evaluation", "",
-                  f"Annotated reviews: {g['n_reviews']} ({g['n_rows']} review x aspect rows).", "",
-                  f"- Aspect detection (micro): P {ad['precision']}, R {ad['recall']}, F1 {ad['f1']}.", ""]
-        if "threshold_tuning_dev" in g:
-            lines += [f"- Uncertainty threshold tuned on DEV: {g['threshold_tuning_dev']}", ""]
-        for split in ("dev", "test"):
-            if split in g:
-                lines += [f"### {split.upper()}", ""]
-                for model, res in g[split].items():
-                    if isinstance(res, dict) and res.get("n"):
-                        lines.append(f"- {model}: n={res['n']}, accuracy {res['accuracy']}, "
-                                     f"macro F1 {res['macro_f1']}, weighted F1 {res['weighted_f1']}")
-                lines.append("")
-        if "agreement" in g:
-            lines += [f"- Inter-annotator agreement: {g['agreement']}", ""]
+        lines += ["## Gold evaluation", ""] + _score_lines(m["gold"], "Inter-annotator agreement")
+    if m.get("silver"):
+        lines += ["## Silver evaluation (LLM-drafted labels, not accuracy)", "",
+                  "Labels: `data/annotated/annotations_llm_draft.csv`, drafted by an LLM and not yet "
+                  "confirmed by a human. The numbers show agreement with another model. Do not report "
+                  "them as accuracy. The uncertainty threshold is not tuned on them.", ""]
+        lines += _score_lines(m["silver"], "LLM draft vs second-annotator file (not human agreement)")
     p = m["proxy_checks"]
     lines += ["## Proxy checks (not accuracy)", "",
               "These compare the pipeline with signals that are *not* aspect labels. They show plausibility only.", "",

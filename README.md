@@ -2,7 +2,8 @@
 
 MSc Computer Science, Text Web Mining. The pipeline discovers the aspects customers discuss in
 Amazon Electronics reviews, classifies sentiment per aspect, and tracks aspect-level opinion
-over time, with every claim evaluated on a hand-annotated sample.
+over time. The evaluation design uses a 400-review hand-annotated sample; those labels are
+currently LLM drafts that a human still has to confirm.
 
 **Working title:** *Aspect-Based Sentiment Analysis of Consumer Electronics Reviews: Combining
 Unsupervised Aspect Discovery with Transformer-Based Aspect-Level Polarity Classification and
@@ -15,13 +16,21 @@ Temporal Analysis.*
 | 1 | Research plan, dataset choice | Done (Claude Doc "Phase 1: Aspect-Based Sentiment Analysis Project Plan") |
 | 2 | Data acquisition, cleaning, EDA, annotation sample | **Run on the real data** (2026-11-25) |
 | 3 | LDA/BERTopic, aspect extraction, aspect sentiment | **Implemented and run** (CPU) |
-| 4 | Evaluation and temporal analysis | **Implemented and run**; gold evaluation waits for your annotations |
+| 4 | Evaluation and temporal analysis | **Implemented and run**; silver evaluation done, gold evaluation waits for human-confirmed labels |
 | 5 | Streamlit dashboard | **Implemented** (`streamlit run dashboard/app.py`) |
-| 6 | Report, diagrams, presentation | Not started |
+| 6 | Report, diagrams, presentation | Slides and project summary done (`notes_presentations/`); written report not started |
 
-The pipeline has produced real outputs, but **no model-quality number exists until the
-annotation pool is labelled**. The evaluation report contains only clearly labelled proxy
-checks until `data/annotated/annotations.csv` exists. See "What is left for you" below.
+### Annotation status (2026-12-01)
+
+| Labels | State |
+|---|---|
+| `annotations.csv` (primary, gold) | **Missing**: needs a human |
+| `annotations_second_annotator.csv` | All 100 overlap reviews, 203 rows; its commit calls it "AI-assisted", so who labelled it must be confirmed |
+| `annotations_llm_draft.csv` | All 400 reviews, 728 rows, drafted by Claude; git-ignored, so back it up |
+| BERTopic topic labels | All 47 drafted by Claude (`label_source` = `llm_draft`); 28 match an aspect category |
+
+**No model-quality number exists until a human confirms the labels.** Scores against the LLM
+draft are reported separately as "silver" and only show agreement with another model.
 
 ## Compute plan
 
@@ -156,17 +165,38 @@ Descriptive outputs only; none of these is a model-accuracy figure.
   p = 0.018); the other aspects show no significant trend. Product mix changes over time, so
   these are associations, not causes.
 
+## Silver evaluation (2026-12-01, not accuracy)
+
+Scored against the LLM draft. The draft was written before Claude saw any pipeline
+prediction, but 29 rows of the second-annotator file (13 reviews) and the star ratings of the
+first few reviews had been seen. Details: `outputs/evaluation/evaluation_report.md`.
+
+| Measure | Result |
+|---|---|
+| Aspect detection, hybrid (400 reviews) | P 0.631, R 0.572, F1 0.600 |
+| Aspect detection, lexicon only | P 0.640, R 0.569, F1 0.603 |
+| Polarity on TEST (213 pairs), DeBERTa | agreement 0.784, macro F1 0.557 |
+| Polarity on TEST (213 pairs), VADER | agreement 0.587, macro F1 0.481 |
+| DeBERTa above the 0.6 threshold (206 pairs) | agreement 0.796, macro F1 0.561 |
+| LLM draft vs second-annotator file (100 reviews) | kappa 0.76 aspects, 0.85 polarity (not human agreement) |
+
+The uncertainty threshold stays at its default of 0.6: it is only tuned on gold DEV labels.
+
 ## What is left for you
 
-1. **Annotate** `data/annotated/annotation_pool.csv` (400 reviews; at least 300) following
-   `docs/annotation_guide.md`, into `data/annotated/annotations.csv`; get the 100 overlap items
-   done by a second annotator (`annotations_second_annotator.csv`).
-2. Run `python -m src.pipeline --only evaluate`, then `--only sentiment` (the uncertainty
+1. **Confirm the labels.** Read each review in `annotation_pool.csv` (at least 300 of 400),
+   correct the rows in `annotations_llm_draft.csv`, and save the result as
+   `data/annotated/annotations.csv`. Do not just rename the draft (`docs/annotation_guide.md`,
+   rule 10). State the LLM pre-labelling in the methodology.
+2. **Settle the second annotator.** Confirm who made `annotations_second_annotator.csv`. If it
+   was not a person working alone, have the 100 overlap reviews labelled by one.
+3. Run `python -m src.pipeline --only evaluate`, then `--only sentiment` (the uncertainty
    threshold is tuned on DEV), then `--only evaluate` again for the final TEST numbers.
-3. Label the BERTopic topics by hand (`label` column in `outputs/topics/bertopic_topics.csv`).
-4. Optional: re-run `--from topics` on Colab with `ABSA_MAX_TRANSFORMER=300000` so every mention
-   gets a transformer label.
-5. Phase 6: report, diagrams, presentation.
+4. Confirm the drafted topic labels in `outputs/topics/bertopic_topics.csv`.
+5. Decide how to cover the SemEval transfer question (RQ3), or state that it was replaced.
+6. Optional: re-run `--from topics` on Colab with `ABSA_MAX_TRANSFORMER=300000`. Re-running
+   topics rewrites the topic table, so save the confirmed labels first.
+7. Write the report.
 
 ## Annotation and agreement
 
@@ -190,11 +220,12 @@ src/topic_model.py         LDA baseline + BERTopic, NPMI coherence, diversity (P
 src/aspect_extractor.py    taxonomy, lexicon + embedding aspect extraction (Phase 3)
 src/sentiment_classifier.py VADER baseline + DeBERTa ABSA transformer, uncertainty (Phase 3)
 src/temporal_analysis.py   per-period shares, Wilson CIs, Kendall trend tests (Phase 4)
-src/evaluation.py          gold metrics, threshold tuning on DEV, kappa, proxy checks (Phase 4)
+src/evaluation.py          gold and silver metrics, threshold tuning on DEV, kappa, proxy checks (Phase 4)
 src/pipeline.py            runs all steps in order, resumable
 dashboard/app.py           Streamlit dashboard, 5 pages (Phase 5)
 notebooks/                 thin notebooks that call src/
 docs/                      annotation guide, dataset documentation
+notes_presentations/       slides (short and full version) and the project summary (Word)
 tests/                     pytest suite (synthetic data only)
 ```
 

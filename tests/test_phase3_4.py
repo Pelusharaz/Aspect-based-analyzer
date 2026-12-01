@@ -2,6 +2,7 @@
 the transformer and embeddings are bypassed (max_transformer=0, lexicon method)."""
 import numpy as np
 import pandas as pd
+import config
 import pytest
 
 from src import aspect_extractor as ae
@@ -107,3 +108,23 @@ def test_kappa_identical_annotators():
                       "polarity": ["positive", "negative", "neutral"]})
     k = ev.cohen_kappa(a, a.copy())
     assert k["aspect_presence_kappa"] == 1.0 and k["polarity_kappa"] == 1.0
+
+
+def test_kappa_ignores_shared_none_rows():
+    a = pd.DataFrame({"review_id": ["x", "y"], "aspect_category": ["battery", "none"],
+                      "polarity": ["positive", "nan"]})
+    assert "polarity_kappa" not in ev.cohen_kappa(a, a.copy())
+
+
+def test_silver_scoring_never_writes_threshold(tmp_path, monkeypatch):
+    ids = [f"r{i}" for i in range(20)]
+    pool = tmp_path / "pool.csv"
+    pd.DataFrame({"review_id": ids, "split": "dev"}).to_csv(pool, index=False)
+    monkeypatch.setattr(config, "ANNOTATION_POOL_FILE", pool)
+    monkeypatch.setattr(config, "THRESHOLD_FILE", tmp_path / "t.txt")
+    lab = pd.DataFrame({"review_id": ids, "aspect_category": "battery", "polarity": "positive"})
+    pred = lab.assign(label="positive", vader_label="positive", tf_label="positive", tf_conf=0.9)
+    ev.score_against(lab, pred, None, save_threshold=False)
+    assert not config.THRESHOLD_FILE.exists()
+    ev.score_against(lab, pred, None, save_threshold=True)
+    assert config.THRESHOLD_FILE.exists()

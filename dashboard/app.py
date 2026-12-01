@@ -195,6 +195,13 @@ elif page == "Model Evaluation":
         st.info("No gold annotations yet, so no accuracy can be reported. Annotate "
                 "`data/annotated/annotation_pool.csv` into `data/annotated/annotations.csv` "
                 "(see docs/annotation_guide.md) and re-run `python -m src.pipeline --only evaluate`.")
+    if m.get("silver"):
+        sv = m["silver"]
+        st.subheader("Silver evaluation (LLM-drafted labels, not accuracy)")
+        st.warning("These labels were drafted by an LLM and are not human-confirmed. The numbers show "
+                   "agreement with another model and must not be reported as accuracy.")
+        st.json({k: sv[k] for k in ("n_reviews", "aspect_detection", "dev", "test", "agreement") if k in sv},
+                expanded=False)
     st.subheader("Proxy checks (plausibility, not accuracy)")
     st.json(m["proxy_checks"])
     tm = load_json(config.TOPICS_DIR / "topic_metrics.json")
